@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Internship Radar · Nishant MBA 2027</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Syne:wght@600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body, #root { height: 100%; }
+  body {
+    background: #09090D;
+    color: #E2E2EF;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #222; border-radius: 2px; }
+
+  /* ── Animations ── */
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  @keyframes slideUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes scanline {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100vh); }
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  .animate-in { animation: slideUp 0.3s ease forwards; }
+  .pulse { animation: pulse 1.5s ease-in-out infinite; }
+
+  /* ── Global helpers ── */
+  .font-syne { font-family: 'Syne', sans-serif; }
+
+  /* ── Card hover ── */
+  .result-card {
+    transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+  }
+  .result-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  /* ── Button states ── */
+  .btn-action {
+    transition: all 0.15s;
+    cursor: pointer;
+  }
+  .btn-action:hover { opacity: 0.8; }
+  .btn-action:active { transform: scale(0.97); }
+
+  /* ── Scrollable email box ── */
+  .email-body {
+    max-height: 260px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    line-height: 1.75;
+  }
+
+  /* ── Status badge ── */
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 5px;
+  }
+
+  /* ── Tooltip ── */
+  .tooltip { position: relative; }
+  .tooltip-text {
+    visibility: hidden;
+    position: absolute;
+    bottom: 130%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1a1a24;
+    border: 1px solid rgba(255,255,255,0.1);
+    color: #aaa;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    white-space: nowrap;
+    z-index: 10;
+  }
+  .tooltip:hover .tooltip-text { visibility: visible; }
+
+  /* ── Input ── */
+  input[type="text"], input[type="password"], select {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px;
+    color: #E2E2EF;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 8px 12px;
+    outline: none;
+    width: 100%;
+    transition: border-color 0.15s;
+  }
+  input:focus, select:focus {
+    border-color: rgba(96,165,250,0.45);
+  }
+  input::placeholder { color: #333; }
+
+  /* ── Tab active ── */
+  .track-tab { transition: all 0.15s; cursor: pointer; }
+  .track-tab:hover { opacity: 0.85; }
+
+  /* ── Progress log ── */
+  .log-line:last-child { color: #E2E2EF; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+/* ── PROFILE ── */
+const PROFILE = {
+  name: "Nishant",
+  signature: `Nishant\nMBA 2027, London Business School (Vodafone Foundation Scholar)\nnishantm.mba2027@london.edu`,
+  background: `6 years at Schneider Electric — most recently Strategy & Governance Lead: built a 5-year digital strategy, $100M productivity roadmap, $55M savings across 80+ initiatives, architected AI transformation roadmap with CSO's office (20+ use cases, 45% AI adoption increase). Before that, Product Manager: owned global intelligence platform 100K+ users 80 countries $24M value, redesigned $30B Energy Management platform (MAU +20%, conversion +12%), reduced time-to-market 80%. Also Chief of Staff at MEOBYR (AI retail startup London): built investor strategy, extended runway 12 months, £120K pipeline. At LBS: leads VC & Incubator Treks (Entrepreneurship Club), Chief of Staff at Consulting Club, INSEAD Product Games finalist (top 4 of 80+). Engineering undergrad in Electronics & Communications, VIT India. Deep sector expertise: Enterprise AI, B2B SaaS, Energy/Climate Tech, Industrial Automation.`
+};
+
+/* ── TRACKS ── */
+const TRACKS = [
+  { id:"strategy",  name:"Strategy",           emoji:"🎯", color:"#60A5FA", dim:"rgba(96,165,250,0.08)",  border:"rgba(96,165,250,0.22)" },
+  { id:"ceo_office",name:"CEO Office / CoS",   emoji:"⚡", color:"#C084FC", dim:"rgba(192,132,252,0.08)", border:"rgba(192,132,252,0.22)" },
+  { id:"pm",        name:"Product Management", emoji:"📐", color:"#34D399", dim:"rgba(52,211,153,0.08)",  border:"rgba(52,211,153,0.22)" },
+  { id:"vc",        name:"Venture Capital",    emoji:"🔭", color:"#FBBF24", dim:"rgba(251,191,36,0.08)",  border:"rgba(251,191,36,0.22)" },
+];
+
+/* ── EMAIL PROMPTS ── */
+function buildPrompt(trackId, company, role, context) {
+  const sig = PROFILE.signature;
+  const bg = PROFILE.background;
+  const rules = `
+CANDIDATE: ${bg}
+RULES (must follow every one):
+- No em dashes anywhere
+- No colon in the middle of sentences
+- Do NOT open with the internship ask
+- Lead with a specific observation about the company's world
+- Mention internship need naturally 2/3 of the way through, never the opener
+- Direct, confident, human tone — no filler, no corporate speak
+- Numbers written as words (e.g. "six years", "hundred thousand")
+- End with: Would a 20-minute call work?
+- Sign off exactly: ${sig}
+- First line of response MUST be: SUBJECT: [your subject line]
+- Blank line after subject, then email body only. Nothing else.
+`;
+
+  const prompts = {
+    strategy: `${rules}\nWrite a cold email for a Strategy internship at ${company} (role: ${role}).\nCOMPANY CONTEXT: ${context}\n\nStructure: (1) Open with one sharp observation about ${company}'s recent strategic move, challenge or market position — something specific from the context. (2) Connect it to Nishant's Schneider experience building enterprise strategy — one or two sentences, no bullet points. (3) Briefly mention LBS MBA and offer to send a short perspective on one specific area before the call. (4) Close.\n\nSubject line style: "A thought on [Company]'s [specific move]"`,
+
+    ceo_office: `${rules}\nWrite a cold email for Chief of Staff / CEO Office internship at ${company} (role: ${role}).\nCOMPANY CONTEXT: ${context}\n\nStructure: (1) Open with a specific observation about ${company}'s current growth stage or a challenge they're navigating — reference something from the context, make it feel like you read their founder's writing. (2) "I've been in that room." Then reference CoS at MEOBYR (AI startup London, built investor strategy, extended runway 12 months) and Schneider (aligned 15 global leaders on a hundred-million-dollar roadmap — politics harder than the analysis). (3) One sentence on what he's actually good at. (4) Offer a specific idea about one ${company} challenge before the call. (5) Close.\n\nSubject options: "Re: ${company} and something I noticed" OR "${company} and a thought from the inside out"`,
+
+    pm: `${rules}\nWrite a cold email for a Product Management internship at ${company} (role: ${role}).\nCOMPANY CONTEXT: ${context}\n\nStructure: (1) Open with a specific product observation from studying ${company}'s product — a friction point, design tension or user journey gap. Have a hypothesis about why. (2) Connect to Schneider PM experience (four years, global intelligence platform hundred thousand users eighty countries, twenty-four million dollars annual value, redesigned thirty-billion-dollar Energy Management platform). One or two sentences. (3) INSEAD Product Games finalist, LBS MBA. Offer to write up the observation before the call. (4) Close.\n\nSubject: "A user journey I kept getting stuck on in [Product]" or similar`,
+
+    vc: `${rules}\nWrite a cold email for a VC summer intern role at ${company}.\nCOMPANY CONTEXT: ${context}\n\nFirst determine this fund's investment thesis from context. Then pick the best-fit operator lens from Nishant's background:\n- Enterprise AI / B2B SaaS: evaluated 20+ AI use cases at Schneider, knows what gets bought vs killed in committee\n- Climate / Energy Tech: owned the thirty-billion-dollar Schneider Energy Management platform, understands enterprise energy buyer psychology\n- Deep Tech / Hardware: ECE engineering background, industrial automation systems at Schneider\n- Emerging Markets / India: ran India market entry for a European firm, fifty million in revenue opportunities identified\n\nStructure: (1) Open with a sharp market insight directly relevant to THIS firm's thesis — must feel like genuine operator expertise, not generic. (2) Connect to a specific portfolio company or their stated focus. (3) Relevant background parts only + LBS MBA + VC & Incubator Treks Lead. (4) Summer contribution pitch (sourcing, diligence, founder support). (5) Close with "Would a 20-minute call be worth it?"\n\nSubject: "A pattern I keep seeing in [their sector]" or similar`,
+  };
+
+  return prompts[trackId] || prompts.strategy;
+}
+
+/* ── CLAUDE API ── */
+async function callClaude(messages, useSearch = false) {
+  const body = {
+    model: "claude-sonnet-4-20250514",
+    max_tokens: 1000,
+    messages,
+  };
+  if (useSearch) {
+    body.tools = [{ type: "web_search_20250305", name: "web_search" }];
+  }
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message);
+  return data.content.filter(b => b.type === "text").map(b => b.text).join("\n");
+}
+
+/* ── SEARCH POSTINGS ── */
+async function searchPostings(track) {
+  const today = new Date().toLocaleDateString("en-GB", { day:"numeric", month:"long", year:"numeric" });
+  const prompt = `Today is ${today}. Search for internship job postings published in the last 24 hours.
+
+Track: ${track.name}
+Keywords: ${track.id === "strategy" ? "MBA strategy intern summer 2026 corporate strategy London" :
+           track.id === "ceo_office" ? "chief of staff intern MBA 2026 startup CEO office London" :
+           track.id === "pm" ? "MBA product manager intern summer 2026 London tech" :
+           "venture capital intern MBA summer 2026 London VC fund"}
+
+Search LinkedIn, Wellfound (AngelList), Otta, Glassdoor, company careers pages, and job boards. Focus on London-based or remote-friendly roles open to MBA students graduating 2027.
+
+For each genuine posting from last 24 hours return ONLY a JSON array. No markdown, no explanation, no code blocks.
+Format exactly:
+[{"company":"Name","role":"Exact Job Title","link":"https://...","contact":"recruiter name or empty string","details":"2-3 sentences about company and role","sector":"e.g. Enterprise AI","vcThesis":"fund thesis if VC else empty string"}]
+
+If nothing found from last 24 hours, return []`;
+
+  const raw = await callClaude([{ role: "user", content: prompt }], true);
+  try {
+    const s = raw.indexOf("["), e = raw.lastIndexOf("]");
+    if (s === -1) return [];
+    return JSON.parse(raw.slice(s, e + 1)).slice(0, 5);
+  } catch { return []; }
+}
+
+/* ── GENERATE EMAIL ── */
+async function generateEmail(trackId, posting) {
+  const ctx = `${posting.details} Sector: ${posting.sector}. ${posting.vcThesis ? "Investment thesis: " + posting.vcThesis : ""}`;
+  const prompt = buildPrompt(trackId, posting.company, posting.role, ctx);
+  const raw = await callClaude([{ role: "user", content: prompt }]);
+  const lines = raw.split("\n");
+  const subIdx = lines.findIndex(l => l.startsWith("SUBJECT:"));
+  const subject = subIdx >= 0 ? lines[subIdx].replace("SUBJECT:", "").trim() : `MBA Summer Internship – ${posting.company}`;
+  const body = lines.filter((_, i) => i !== subIdx).join("\n").trim();
+  return { subject, body };
+}
+
+/* ── NOTION PUSH ── */
+async function pushToNotion(token, dbId, item) {
+  const res = await fetch("https://api.notion.com/v1/pages", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      "Notion-Version": "2022-06-28",
+    },
+    body: JSON.stringify({
+      parent: { database_id: dbId },
+      properties: {
+        "Role Title": { title: [{ text: { content: item.role } }] },
+        "Company":    { rich_text: [{ text: { content: item.company } }] },
+        "Track":      { select: { name: item.trackName } },
+        "Application Link": { url: item.link || null },
+        "Contact Name": { rich_text: [{ text: { content: item.contact || "" } }] },
+        "Sector Thesis": { rich_text: [{ text: { content: item.sector || "" } }] },
+        "Subject Line": { rich_text: [{ text: { content: item.subject } }] },
+        "Draft Email":  { rich_text: [{ text: { content: item.draftEmail.slice(0, 2000) } }] },
+        "Status": { select: { name: "To Apply" } },
+      },
+    }),
+  });
+  if (!res.ok) { const e = await res.json(); throw new Error(e.message); }
+  return res.json();
+}
+
+/* ══════════════════════════════════════
+   APP
+══════════════════════════════════════ */
+function App() {
+  const [results, setResults]         = useState([]);
+  const [loading, setLoading]         = useState(false);
+  const [logs, setLogs]               = useState([]);
+  const [activeTrack, setActiveTrack] = useState("all");
+  const [expanded, setExpanded]       = useState(null);
+  const [copied, setCopied]           = useState({});
+  const [pushing, setPushing]         = useState({});
+  const [pushed, setPushed]           = useState({});
+  const [showSettings, setShowSettings] = useState(false);
+  const [notionToken, setNotionToken] = useState(() => localStorage.getItem("ntn") || "");
+  const [notionDbId, setNotionDbId]   = useState(() => localStorage.getItem("ndb") || "");
+  const [lastRun, setLastRun]         = useState(() => localStorage.getItem("lastRun") || "");
+  const logRef = useRef(null);
+
+  const addLog = (msg, type = "info") =>
+    setLogs(p => [...p, { msg, type, ts: new Date().toLocaleTimeString("en-GB", { hour:"2-digit", minute:"2-digit", second:"2-digit" }) }]);
+
+  useEffect(() => {
+    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
+  }, [logs]);
+
+  const saveSettings = () => {
+    localStorage.setItem("ntn", notionToken);
+    localStorage.setItem("ndb", notionDbId);
+    setShowSettings(false);
+    addLog("Settings saved", "success");
+  };
+
+  const runSearch = async () => {
+    setLoading(true);
+    setResults([]);
+    setLogs([]);
+    setExpanded(null);
+    setPushed({});
+    const all = [];
+
+    for (const track of TRACKS) {
+      addLog(`Searching ${track.name} postings from last 24 hours...`);
+      let postings = [];
+      try {
+        postings = await searchPostings(track);
+        addLog(`Found ${postings.length} ${track.name} posting${postings.length !== 1 ? "s" : ""}`, postings.length > 0 ? "success" : "warn");
+      } catch(e) {
+        addLog(`${track.name} search failed — ${e.message}`, "error");
+      }
+
+      for (const p of postings) {
+        addLog(`Drafting email for ${p.company}...`);
+        try {
+          const email = await generateEmail(track.id, p);
+          const item = {
+            id: `${track.id}-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
+            track: track.id, trackName: track.name,
+            trackColor: track.color, trackDim: track.dim, trackBorder: track.border, trackEmoji: track.emoji,
+            company: p.company, role: p.role, link: p.link,
+            contact: p.contact, sector: p.sector,
+            subject: email.subject, draftEmail: email.body,
+          };
+          all.push(item);
+          setResults([...all]);
+          addLog(`${p.company} ready`, "success");
+        } catch(e) {
+          addLog(`Email for ${p.company} failed — ${e.message}`, "error");
+        }
+      }
+    }
+
+    const now = new Date().toLocaleString("en-GB", { weekday:"short", day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" });
+    setLastRun(now);
+    localStorage.setItem("lastRun", now);
+    addLog(`Done — ${all.length} opportunit${all.length !== 1 ? "ies" : "y"} ready`, all.length > 0 ? "success" : "warn");
+    setLoading(false);
+  };
+
+  const copyText = (id, text) => {
+    navigator.clipboard.writeText(text);
+    setCopied(p => ({ ...p, [id]: true }));
+    setTimeout(() => setCopied(p => ({ ...p, [id]: false })), 2200);
+  };
+
+  const handlePush = async (item) => {
+    if (!notionToken || !notionDbId) { setShowSettings(true); return; }
+    setPushing(p => ({ ...p, [item.id]: true }));
+    try {
+      await pushToNotion(notionToken, notionDbId, item);
+      setPushed(p => ({ ...p, [item.id]: true }));
+      addLog(`${item.company} pushed to Notion`, "success");
+    } catch(e) {
+      addLog(`Notion push failed — ${e.message}`, "error");
+    }
+    setPushing(p => ({ ...p, [item.id]: false }));
+  };
+
+  const pushAll = async () => {
+    for (const item of filtered.filter(r => !pushed[r.id])) await handlePush(item);
+  };
+
+  const filtered = activeTrack === "all" ? results : results.filter(r => r.track === activeTrack);
+  const today = new Date().toLocaleDateString("en-GB", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
+
+  const logColors = { info:"#444", success:"#34D399", warn:"#FBBF24", error:"#F87171" };
+
+  return (
+    <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column" }}>
+
+      {/* ── TOP BAR ── */}
+      <header style={{
+        background:"rgba(255,255,255,0.02)",
+        borderBottom:"1px solid rgba(255,255,255,0.06)",
+        padding:"0 28px",
+        height:56,
+        display:"flex", alignItems:"center", justifyContent:"space-between",
+        position:"sticky", top:0, zIndex:100,
+        backdropFilter:"blur(12px)",
+      }}>
+        <div style={{ display:"flex", alignItems:"center", gap:14 }}>
+          <div style={{ width:8, height:8, borderRadius:"50%", background: loading ? "#FBBF24" : "#34D399",
+            boxShadow: loading ? "0 0 8px #FBBF2488" : "0 0 8px #34D39988",
+            animation: loading ? "pulse 1s infinite" : "none" }}/>
+          <span style={{ fontFamily:"Syne, sans-serif", fontWeight:700, fontSize:16, color:"#fff", letterSpacing:-0.3 }}>
+            Internship Radar
+          </span>
+          <span style={{ color:"#333", fontSize:11 }}>·</span>
+          <span style={{ color:"#333", fontSize:11 }}>{today}</span>
+          {lastRun && <span style={{ color:"#2a2a3a", fontSize:10 }}>Last run {lastRun}</span>}
+        </div>
+
+        <div style={{ display:"flex", gap:8, alignItems:"center" }}>
+          {results.length > 0 && !loading && (
+            <button className="btn-action" onClick={pushAll} style={{
+              background:"transparent", border:"1px solid rgba(255,255,255,0.1)",
+              color:"#666", padding:"6px 14px", borderRadius:6, fontSize:11,
+              fontFamily:"DM Mono, monospace",
+            }}>
+              Push all → Notion
+            </button>
+          )}
+          <button className="btn-action" onClick={() => setShowSettings(s => !s)} style={{
+            background: showSettings ? "rgba(255,255,255,0.06)" : "transparent",
+            border:"1px solid rgba(255,255,255,0.1)",
+            color:"#666", padding:"6px 14px", borderRadius:6, fontSize:11,
+            fontFamily:"DM Mono, monospace",
+          }}>
+            ⚙ Settings
+          </button>
+          <button className="btn-action" onClick={runSearch} disabled={loading} style={{
+            background: loading ? "rgba(96,165,250,0.12)" : "#60A5FA",
+            border:"none",
+            color: loading ? "#60A5FA" : "#09090D",
+            padding:"7px 18px", borderRadius:6, fontSize:12, fontWeight:700,
+            fontFamily:"DM Mono, monospace", letterSpacing:0.5,
+            cursor: loading ? "not-allowed" : "pointer",
+          }}>
+            {loading ? "Searching..." : "▶ Run Today's Search"}
+          </button>
+        </div>
+      </header>
+
+      {/* ── SETTINGS PANEL ── */}
+      {showSettings && (
+        <div style={{
+          background:"rgba(255,255,255,0.025)", borderBottom:"1px solid rgba(255,255,255,0.06)",
+          padding:"16px 28px", display:"flex", gap:16, alignItems:"flex-end",
+          animation:"slideUp 0.2s ease",
+        }}>
+          <div style={{ flex:2 }}>
+            <div style={{ fontSize:9, color:"#444", letterSpacing:1.2, textTransform:"uppercase", marginBottom:5 }}>
+              Notion Integration Token
+            </div>
+            <input type="password" placeholder="secret_xxxxxxxxxxxxxxxxxxxx"
+              value={notionToken} onChange={e => setNotionToken(e.target.value)}/>
+          </div>
+          <div style={{ flex:2 }}>
+            <div style={{ fontSize:9, color:"#444", letterSpacing:1.2, textTransform:"uppercase", marginBottom:5 }}>
+              Notion Database ID
+            </div>
+            <input type="text" placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              value={notionDbId} onChange={e => setNotionDbId(e.target.value)}/>
+          </div>
+          <button className="btn-action" onClick={saveSettings} style={{
+            background:"rgba(52,211,153,0.1)", border:"1px solid rgba(52,211,153,0.25)",
+            color:"#34D399", padding:"8px 16px", borderRadius:6, fontSize:11,
+            fontFamily:"DM Mono, monospace", whiteSpace:"nowrap",
+          }}>
+            Save settings
+          </button>
+        </div>
+      )}
+
+      {/* ── NOTION SETUP BANNER ── */}
+      {!notionToken && !showSettings && (
+        <div style={{
+          background:"rgba(251,191,36,0.04)", borderBottom:"1px solid rgba(251,191,36,0.12)",
+          padding:"10px 28px", fontSize:11, color:"#554a1a", lineHeight:1.7,
+          display:"flex", gap:6, alignItems:"center",
+        }}>
+          <span style={{ color:"#FBBF24" }}>⚠</span>
+          <span style={{ color:"#888" }}>
+            Notion not connected. To enable pushing — open Settings, paste your integration token and database ID.
+            <span style={{ color:"#555" }}>  Need help? </span>
+            <a href="https://www.notion.so/my-integrations" target="_blank" rel="noreferrer"
+              style={{ color:"#60A5FA", textDecoration:"none" }}>notion.so/my-integrations ↗</a>
+          </span>
+        </div>
+      )}
+
+      {/* ── TRACK TABS ── */}
+      <div style={{
+        padding:"12px 28px", borderBottom:"1px solid rgba(255,255,255,0.05)",
+        display:"flex", gap:6, flexWrap:"wrap", alignItems:"center",
+      }}>
+        {[{ id:"all", name:"All", emoji:"◈", color:"#60A5FA", dim:"rgba(96,165,250,0.08)", border:"rgba(96,165,250,0.22)" }, ...TRACKS].map(t => {
+          const count = t.id === "all" ? results.length : results.filter(r => r.track === t.id).length;
+          const active = activeTrack === t.id;
+          return (
+            <button key={t.id} className="track-tab" onClick={() => setActiveTrack(t.id)} style={{
+              padding:"5px 13px", borderRadius:20, fontSize:11,
+              fontFamily:"DM Mono, monospace", letterSpacing:0.3,
+              background: active ? t.dim : "transparent",
+              border:`1px solid ${active ? t.border : "rgba(255,255,255,0.07)"}`,
+              color: active ? t.color : "#444",
+            }}>
+              {t.emoji} {t.name} <span style={{ color: active ? t.color : "#2a2a3a", marginLeft:4 }}>({count})</span>
+            </button>
+          );
+        })}
+        {loading && (
+          <span className="pulse" style={{ color:"#FBBF24", fontSize:11, marginLeft:8 }}>
+            searching live postings...
+          </span>
+        )}
+      </div>
+
+      {/* ── PROGRESS LOG ── */}
+      {logs.length > 0 && (
+        <div ref={logRef} style={{
+          margin:"14px 28px 0",
+          background:"rgba(0,0,0,0.4)", border:"1px solid rgba(255,255,255,0.06)",
+          borderRadius:8, padding:"10px 14px", maxHeight:100, overflowY:"auto",
+        }}>
+          {logs.map((l, i) => (
+            <div key={i} className="log-line" style={{ display:"flex", gap:12, marginBottom:2, fontSize:11 }}>
+              <span style={{ color:"#2a2a3a", minWidth:72, fontVariantNumeric:"tabular-nums" }}>{l.ts}</span>
+              <span style={{ color: logColors[l.type] || "#444" }}>{l.msg}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ── EMPTY STATE ── */}
+      {results.length === 0 && !loading && logs.length === 0 && (
+        <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:16, padding:48 }}>
+          <div style={{ fontSize:48, opacity:0.3 }}>📡</div>
+          <div style={{ fontFamily:"Syne, sans-serif", fontSize:20, fontWeight:700, color:"#fff", opacity:0.3 }}>
+            Ready to scan
+          </div>
+          <div style={{ color:"#333", fontSize:12, textAlign:"center", maxWidth:360, lineHeight:1.7 }}>
+            Hit <span style={{ color:"#60A5FA" }}>Run Today's Search</span> to find internship postings from the last 24 hours across all four tracks. Each result gets a personalised draft email.
+          </div>
+          <div style={{ display:"flex", gap:24, marginTop:8 }}>
+            {TRACKS.map(t => (
+              <div key={t.id} style={{ textAlign:"center", opacity:0.5 }}>
+                <div style={{ fontSize:20 }}>{t.emoji}</div>
+                <div style={{ fontSize:10, color:t.color, marginTop:4 }}>{t.name}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── RESULTS GRID ── */}
+      {filtered.length > 0 && (
+        <div style={{
+          display:"grid",
+          gridTemplateColumns:"repeat(auto-fill, minmax(360px, 1fr))",
+          gap:14, padding:"16px 28px 48px",
+        }}>
+          {filtered.map((item, i) => (
+            <ResultCard
+              key={item.id}
+              item={item}
+              index={i}
+              isExpanded={expanded === item.id}
+              onToggle={() => setExpanded(e => e === item.id ? null : item.id)}
+              onCopy={copyText}
+              copied={copied}
+              onPush={handlePush}
+              pushing={pushing[item.id]}
+              pushed={pushed[item.id]}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════
+   RESULT CARD
+══════════════════════════════════════ */
+function ResultCard({ item, index, isExpanded, onToggle, onCopy, copied, onPush, pushing, pushed }) {
+  return (
+    <div
+      className="result-card animate-in"
+      style={{
+        background:"rgba(255,255,255,0.025)",
+        border:`1px solid ${isExpanded ? item.trackColor : item.trackBorder}`,
+        borderRadius:10, overflow:"hidden",
+        animationDelay:`${index * 0.05}s`, opacity:0,
+      }}
+    >
+      {/* Card Header — always visible, clickable */}
+      <div
+        onClick={onToggle}
+        style={{ padding:"14px 16px", cursor:"pointer", userSelect:"none" }}
+      >
+        {/* Track badge */}
+        <div style={{
+          display:"inline-flex", alignItems:"center", gap:5,
+          background: item.trackDim, border:`1px solid ${item.trackBorder}`,
+          color: item.trackColor, padding:"2px 9px", borderRadius:12,
+          fontSize:10, marginBottom:9, letterSpacing:0.3,
+        }}>
+          {item.trackEmoji} {item.trackName}
+        </div>
+
+        <div style={{ fontFamily:"Syne, sans-serif", fontSize:17, fontWeight:700, color:"#fff", marginBottom:3 }}>
+          {item.company}
+        </div>
+        <div style={{ color:"#555", fontSize:12, marginBottom:10 }}>{item.role}</div>
+
+        <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap" }}>
+          {item.sector && (
+            <span style={{
+              background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.07)",
+              color:"#444", padding:"2px 7px", borderRadius:4, fontSize:10,
+            }}>
+              {item.sector}
+            </span>
+          )}
+          {item.contact && (
+            <span style={{ color:"#333", fontSize:10 }}>👤 {item.contact}</span>
+          )}
+          {item.link && (
+            <a href={item.link} target="_blank" rel="noreferrer"
+              style={{ color: item.trackColor, fontSize:10, textDecoration:"none", opacity:0.8, marginLeft:"auto" }}
+              onClick={e => e.stopPropagation()}>
+              View posting ↗
+            </a>
+          )}
+          <span style={{ color:"#2a2a3a", fontSize:10, marginLeft: item.link ? 0 : "auto" }}>
+            {isExpanded ? "▲ collapse" : "▼ expand"}
+          </span>
+        </div>
+      </div>
+
+      {/* Expanded Body */}
+      {isExpanded && (
+        <div style={{
+          borderTop:`1px solid rgba(255,255,255,0.06)`,
+          padding:"14px 16px",
+          animation:"slideUp 0.2s ease",
+        }}>
+          {/* Subject line */}
+          <div style={{ fontSize:9, letterSpacing:1.4, textTransform:"uppercase", color:"#333", marginBottom:6 }}>
+            Subject Line
+          </div>
+          <div style={{
+            background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.08)",
+            borderRadius:6, padding:"8px 11px", color:"#ccc", fontSize:12,
+            fontFamily:"DM Mono, monospace", marginBottom:12,
+          }}>
+            {item.subject}
+          </div>
+
+          {/* Email body */}
+          <div style={{ fontSize:9, letterSpacing:1.4, textTransform:"uppercase", color:"#333", marginBottom:6 }}>
+            Draft Email
+          </div>
+          <div className="email-body" style={{
+            background:"rgba(0,0,0,0.35)", border:"1px solid rgba(255,255,255,0.05)",
+            borderRadius:6, padding:"10px 12px", color:"#888", fontSize:11,
+            fontFamily:"DM Mono, monospace", lineHeight:1.75,
+            marginBottom:12,
+          }}>
+            {item.draftEmail}
+          </div>
+
+          {/* Actions */}
+          <div style={{ display:"flex", gap:7 }}>
+            <ActionBtn
+              label={copied[`s-${item.id}`] ? "✓ Copied" : "Copy subject"}
+              color={copied[`s-${item.id}`] ? "#34D399" : "#555"}
+              bg={copied[`s-${item.id}`] ? "rgba(52,211,153,0.1)" : "rgba(255,255,255,0.04)"}
+              border={copied[`s-${item.id}`] ? "rgba(52,211,153,0.25)" : "rgba(255,255,255,0.08)"}
+              onClick={() => onCopy(`s-${item.id}`, item.subject)}
+            />
+            <ActionBtn
+              label={copied[`e-${item.id}`] ? "✓ Copied" : "Copy email"}
+              color={copied[`e-${item.id}`] ? "#34D399" : "#555"}
+              bg={copied[`e-${item.id}`] ? "rgba(52,211,153,0.1)" : "rgba(255,255,255,0.04)"}
+              border={copied[`e-${item.id}`] ? "rgba(52,211,153,0.25)" : "rgba(255,255,255,0.08)"}
+              onClick={() => onCopy(`e-${item.id}`, item.subject + "\n\n" + item.draftEmail)}
+            />
+            <ActionBtn
+              label={pushed ? "✓ In Notion" : pushing ? "Pushing..." : "→ Notion"}
+              color={pushed ? "#34D399" : pushing ? "#333" : "#60A5FA"}
+              bg={pushed ? "rgba(52,211,153,0.08)" : "rgba(96,165,250,0.08)"}
+              border={pushed ? "rgba(52,211,153,0.2)" : "rgba(96,165,250,0.2)"}
+              onClick={() => !pushed && !pushing && onPush(item)}
+              disabled={pushed || pushing}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ActionBtn({ label, color, bg, border, onClick, disabled }) {
+  return (
+    <button
+      className="btn-action"
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        flex:1, background:bg, border:`1px solid ${border}`,
+        color, padding:"6px 8px", borderRadius:5,
+        fontSize:10, fontFamily:"DM Mono, monospace", letterSpacing:0.4,
+        cursor: disabled ? "default" : "pointer",
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
+/* ── RENDER ── */
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App/>);
+</script>
+</body>
+</html>
